@@ -9,7 +9,7 @@ export function iou(a: Detection["box"], b: Detection["box"]): number {
 }
 
 /**
- * The model's built-in NMS is per class, so the same region can survive with two labels.
+ * NMS runs per class, so the same region can survive with two labels.
  * This removes lower-scoring boxes that overlap a higher-scoring box of a different class.
  */
 export function crossClassNms(dets: Detection[], iouThreshold: number): Detection[] {

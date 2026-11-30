@@ -10,6 +10,7 @@ export interface Detection {
 export interface Timings {
   preprocessMs: number;
   inferenceMs: number;
+  nmsMs: number;
 }
 
 export type WorkerRequest =

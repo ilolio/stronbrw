@@ -1,7 +1,9 @@
 import * as ort from "onnxruntime-web";
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs?url";
 import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.jsep.wasm?url";
-import type { Backend, Detection, WorkerRequest, WorkerResponse } from "./protocol";
+import { labels } from "./labels";
+import { multiclassNms } from "./nms";
+import type { Backend, WorkerRequest, WorkerResponse } from "./protocol";
 
 const INPUT_SIZE = 480;
 const MEAN = [0.485, 0.456, 0.406];
@@ -77,34 +79,37 @@ async function run(id: number, bitmap: ImageBitmap) {
     scale_factor: new ort.Tensor("float32", new Float32Array([INPUT_SIZE / h, INPUT_SIZE / w]), [1, 2]),
   };
   const outputs = await session.run(feeds);
+
+  const boxes = outputs.boxes;
+  const scores = outputs.scores;
+  if (!boxes || !scores) {
+    throw new Error(`モデルの出力に boxes / scores がありません (出力: ${session.outputNames.join(", ")})`);
+  }
+  const numAnchors = boxes.dims[1];
+  const numClasses = scores.dims[1];
+  if (boxes.dims.length !== 3 || boxes.dims[2] !== 4 || scores.dims.length !== 3 || scores.dims[2] !== numAnchors) {
+    throw new Error(`想定外の出力形状です: boxes [${boxes.dims.join(", ")}], scores [${scores.dims.join(", ")}]`);
+  }
+  if (numClasses !== labels.length) {
+    throw new Error(`モデルのクラス数 ${numClasses} がラベル定義の ${labels.length} と一致しません`);
+  }
+  const boxData = (await boxes.getData()) as Float32Array;
+  const scoreData = (await scores.getData()) as Float32Array;
+  for (const t of Object.values(outputs)) t.dispose();
   const t2 = performance.now();
 
-  // Output rows are [class_id, score, x1, y1, x2, y2] in source-image pixels (NMS is inside the graph).
-  const boxes = outputs[session.outputNames[0]];
-  if (boxes.dims.length !== 2 || boxes.dims[1] !== 6) {
-    throw new Error(`想定外の出力形状です: [${boxes.dims.join(", ")}] (期待値: [N, 6])`);
+  const detections = multiclassNms(boxData, scoreData, numClasses, numAnchors);
+  for (const d of detections) {
+    d.box = [
+      Math.max(0, Math.min(w, d.box[0])),
+      Math.max(0, Math.min(h, d.box[1])),
+      Math.max(0, Math.min(w, d.box[2])),
+      Math.max(0, Math.min(h, d.box[3])),
+    ];
   }
-  const data = boxes.data as Float32Array;
-  const detections: Detection[] = [];
-  for (let i = 0; i < boxes.dims[0]; i++) {
-    const r = i * 6;
-    const classId = Math.round(data[r]);
-    const score = data[r + 1];
-    if (classId < 0 || score <= 0) continue;
-    detections.push({
-      classId,
-      score,
-      box: [
-        Math.max(0, Math.min(w, data[r + 2])),
-        Math.max(0, Math.min(h, data[r + 3])),
-        Math.max(0, Math.min(w, data[r + 4])),
-        Math.max(0, Math.min(h, data[r + 5])),
-      ],
-    });
-  }
-  for (const t of Object.values(outputs)) t.dispose();
+  const t3 = performance.now();
 
-  post({ type: "result", id, detections, timings: { preprocessMs: t1 - t0, inferenceMs: t2 - t1 } });
+  post({ type: "result", id, detections, timings: { preprocessMs: t1 - t0, inferenceMs: t2 - t1, nmsMs: t3 - t2 } });
 }
 
 self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
