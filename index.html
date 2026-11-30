@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PP-DocLayout-S Web</title>
+    <!-- Hosts such as GitHub Pages cannot send COOP/COEP headers; this service worker adds them so multithreaded WASM works. -->
+    <script src="./coi-serviceworker.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1>PP-DocLayout-S Web</h1>
+      <span class="sub">ブラウザ内で文書レイアウト検出を実行します。画像はサーバーに送信されません。</span>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <section>
+          <h2>入力</h2>
+          <label class="file-btn">
+            <input id="file-input" type="file" accept="image/*,application/pdf" hidden />
+            画像 / PDF を選択
+          </label>
+          <button id="sample-btn" type="button" class="secondary">サンプルを読み込む</button>
+          <p class="hint">ドラッグ&amp;ドロップ、クリップボードからの貼り付けにも対応しています。</p>
+          <div id="source-info" class="meta"></div>
+        </section>
+
+        <section>
+          <h2>実行環境</h2>
+          <div class="row">
+            <label for="backend">バックエンド</label>
+            <select id="backend">
+              <option value="wasm">WASM (CPU)</option>
+              <option value="webgpu">WebGPU</option>
+            </select>
+          </div>
+          <div id="model-status" class="meta">モデル未読み込み</div>
+          <dl id="timings" class="timings"></dl>
+        </section>
+
+        <section>
+          <h2>フィルタ / 表示</h2>
+          <div class="row">
+            <label for="threshold">スコア閾値</label>
+            <output id="threshold-val">0.50</output>
+          </div>
+          <input id="threshold" type="range" min="0.05" max="0.95" step="0.01" value="0.5" />
+
+          <label class="check"><input id="cross-nms" type="checkbox" checked /> クラス間の重複を除去</label>
+          <div class="row indent">
+            <label for="cross-iou">IoU 閾値</label>
+            <output id="cross-iou-val">0.80</output>
+          </div>
+          <input id="cross-iou" class="indent" type="range" min="0.3" max="0.95" step="0.05" value="0.8" />
+
+          <label class="check"><input id="show-labels" type="checkbox" checked /> ラベルを表示</label>
+          <label class="check"><input id="label-ja" type="checkbox" checked /> ラベルを日本語で表示</label>
+          <div class="row">
+            <label for="fill-alpha">塗りの濃さ</label>
+            <output id="fill-alpha-val">0.15</output>
+          </div>
+          <input id="fill-alpha" type="range" min="0" max="0.6" step="0.05" value="0.15" />
+        </section>
+
+        <section>
+          <h2>クラス別件数</h2>
+          <ul id="legend" class="legend"></ul>
+        </section>
+      </aside>
+
+      <main class="main">
+        <div class="toolbar">
+          <div id="pager" class="pager" hidden>
+            <button id="prev-page" type="button" class="secondary">前のページ</button>
+            <span id="page-label"></span>
+            <button id="next-page" type="button" class="secondary">次のページ</button>
+          </div>
+          <div class="spacer"></div>
+          <label class="check"><input id="actual-size" type="checkbox" /> 原寸表示</label>
+          <button id="export-json" type="button" class="secondary" disabled>JSON 保存</button>
+          <button id="export-png" type="button" class="secondary" disabled>PNG 保存</button>
+        </div>
+        <div id="error" class="error" hidden></div>
+        <div id="viewer" class="viewer">
+          <div id="placeholder" class="placeholder">画像または PDF をここにドロップしてください</div>
+          <canvas id="canvas" hidden></canvas>
+          <div id="busy" class="busy" hidden>推論中…</div>
+        </div>
+        <div id="hover-info" class="hover-info"></div>
+
+        <section class="results">
+          <h2>検出結果 <span id="result-count"></span></h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>クラス</th><th>スコア</th><th>x1</th><th>y1</th><th>x2</th><th>y2</th></tr>
+              </thead>
+              <tbody id="result-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
