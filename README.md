@@ -71,12 +71,19 @@ npm run preview  # dist/ をローカル配信 (http://localhost:4173)
 
 ## 配信時の注意
 
-- WASM のマルチスレッド実行には `SharedArrayBuffer` が必要で、ページがクロスオリジン分離されている必要があります。次のレスポンスヘッダーを付けて配信してください。`vite dev` / `vite preview` では `vite.config.ts` で設定済みです。
-  - `Cross-Origin-Opener-Policy: same-origin`
-  - `Cross-Origin-Embedder-Policy: require-corp`
-- ヘッダーを付けられない静的ホスティング (GitHub Pages など) ではシングルスレッドで動作します。実行環境欄に使用スレッド数が表示されます。
+- WASM のマルチスレッド実行には `SharedArrayBuffer` が必要で、ページがクロスオリジン分離されている必要があります。
+  - `vite dev` / `vite preview` では `vite.config.ts` で `Cross-Origin-Opener-Policy: same-origin` と `Cross-Origin-Embedder-Policy: require-corp` を付けています。
+  - これらのヘッダーを付けられない静的ホスティング (GitHub Pages など) 向けに、`public/coi-serviceworker.js` ([coi-serviceworker](https://github.com/gzuidhof/coi-serviceworker)) を読み込んでいます。初回アクセス時に Service Worker を登録してページを 1 回再読み込みし、以降は Service Worker がヘッダーを付与します。
+  - Service Worker が使えない環境 (HTTP 配信、一部のプライベートブラウジングなど) ではシングルスレッドで動作します。実行環境欄に使用スレッド数が表示されます。
 - WebGPU を選択してブラウザが非対応の場合はエラーを表示します。WASM への自動切り替えは行いません。
 - `dist/assets/` の ONNX Runtime WASM バイナリは約 30MB (gzip 後 約 7MB) です。
+- `vite.config.ts` で `base: "./"` としているため、任意のサブパスに配置できます。
+
+## GitHub Pages へのデプロイ
+
+`.github/workflows/deploy-pages.yml` が `main` ブランチへの push 時 (および手動実行時) にビルドし、`dist/` を GitHub Pages に公開します。
+事前にリポジトリの Settings → Pages → Build and deployment → Source を「GitHub Actions」に設定してください。
+公開 URL は `https://<owner>.github.io/<repository>/` です。
 
 ## モデルの変換
 
@@ -101,6 +108,8 @@ npm run preview  # dist/ をローカル配信 (http://localhost:4173)
 | `src/labels.ts` | クラス名、日本語名、表示色 |
 | `public/models/` | ONNX モデル |
 | `public/samples/` | サンプル画像 (`tools/sample_page.html` を描画したもの) |
+| `public/coi-serviceworker.js` | COOP/COEP ヘッダーを付与する Service Worker |
+| `.github/workflows/deploy-pages.yml` | GitHub Pages へのデプロイ |
 | `tools/` | モデル変換・検証スクリプト、サンプルページの HTML |
 
 ## ライセンス
@@ -108,4 +117,5 @@ npm run preview  # dist/ をローカル配信 (http://localhost:4173)
 - PP-DocLayout-S モデル: Apache License 2.0 (PaddlePaddle)
 - onnxruntime-web: MIT
 - pdfjs-dist: Apache License 2.0
+- coi-serviceworker: MIT (`public/coi-serviceworker.LICENSE.txt`)
 - Vite: MIT / TypeScript: Apache License 2.0 (開発時のみ)

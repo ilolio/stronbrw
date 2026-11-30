@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>PP-DocLayout-S Web</title>
+    <!-- Hosts such as GitHub Pages cannot send COOP/COEP headers; this service worker adds them so multithreaded WASM works. -->
+    <script src="./coi-serviceworker.js"></script>
   </head>
   <body>
     <header class="topbar">
