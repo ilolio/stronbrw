@@ -60,7 +60,9 @@ x = (x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]
 x = x.transpose(2, 0, 1)[None].astype(np.float32)
 scale_factor = np.array([[480 / h, 480 / w]], dtype=np.float32)
 
-boxes, scores = ort.InferenceSession(onnx_path).run(["boxes", "scores"], {"image": x, "scale_factor": scale_factor})
+# The web model takes NHWC input; Paddle takes NCHW.
+x_nhwc = np.ascontiguousarray(x.transpose(0, 2, 3, 1))
+boxes, scores = ort.InferenceSession(onnx_path).run(["boxes", "scores"], {"image": x_nhwc, "scale_factor": scale_factor})
 web_out = multiclass_nms(boxes[0], scores[0])
 
 cfg = pi.Config(f"{model_dir}/inference.json", f"{model_dir}/inference.pdiparams")

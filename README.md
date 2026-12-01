@@ -30,7 +30,7 @@ npm run preview  # dist/ をローカル配信 (http://localhost:4173)
 | 項目 | 内容 |
 | --- | --- |
 | モデル | `public/models/pp_doclayout_s.onnx` (PicoDet 系、約 4.9MB) |
-| 入力 `image` | `float32 [1, 3, 480, 480]`。アスペクト比を保持せず 480×480 にリサイズし、ImageNet の平均・標準偏差で正規化した RGB |
+| 入力 `image` | `float32 [1, 480, 480, 3]` (NHWC)。アスペクト比を保持せず 480×480 にリサイズし、ImageNet の平均・標準偏差で正規化した RGB |
 | 入力 `scale_factor` | `float32 [1, 2]` = `[480 / 高さ, 480 / 幅]` |
 | 出力 `boxes` | `float32 [1, 4789, 4]` = アンカーごとの `[x1, y1, x2, y2]`。座標は元画像のピクセル座標 |
 | 出力 `scores` | `float32 [1, 23, 4789]` = クラスごと・アンカーごとのスコア |
@@ -94,6 +94,7 @@ NMS の条件は元の Paddle モデルと同じで、クラスごとに IoU 0.6
 
 - NMS 以降のノードを削除し、NMS の入力 (`boxes` / `scores`) を出力にする。NMS 後のインデックス処理は WebGPU 実行時にスコアがすべて 0 になるため。
 - 1 次元ベクトルを第 2 入力に取る `MatMul` (`[N, 8] × [8]`) を、`[N, 8] × [8, 1]` と `Reshape` に置き換える。WebGPU の `MatMul` が 1 次元の第 2 入力を受け付けず `shared dimension does not match` で失敗するため。
+- 入力 `image` を NCHW `[1, 3, 480, 480]` から NHWC `[1, 480, 480, 3]` に変更し、直後に NCHW へ戻す `Transpose` を置く。WebGPU 実行時は Conv が NHWC で計算され、ONNX Runtime が先頭の Conv の前に NCHW→NHWC の `Transpose` を挿入するが、これと打ち消し合うため入力画像全体の並べ替えが発生しなくなる。
 
 再生成する場合は Python 3.11 を用意して次を実行します。
 
