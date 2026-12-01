@@ -93,9 +93,17 @@ function setTimings(rows: Array<[string, string]>) {
 
 // ---------- model ----------
 
+// Results from a previous backend or run must not stay on screen as if they came from the current one.
+function clearResults() {
+  state.raw = null;
+  state.timings = null;
+  applyFilters();
+}
+
 function initModel(backend: Backend) {
   state.backend = backend;
   state.modelReady = false;
+  clearResults();
   el.modelStatus.textContent = `モデルを読み込み中 (${backend})…`;
   setTimings([]);
   send({ type: "init", backend, modelUrl: MODEL_URL });
@@ -123,6 +131,7 @@ worker.onmessage = (ev: MessageEvent<WorkerResponse>) => {
       ["モデル読み込み", `${modelLoadMs.toFixed(0)} ms`],
       ["前処理", `${msg.timings.preprocessMs.toFixed(1)} ms`],
       ["推論", `${msg.timings.inferenceMs.toFixed(1)} ms`],
+      ["NMS", `${msg.timings.nmsMs.toFixed(1)} ms`],
     ]);
     applyFilters();
     return;
@@ -130,6 +139,7 @@ worker.onmessage = (ev: MessageEvent<WorkerResponse>) => {
   // error
   if (msg.stage === "run" && msg.id !== state.runSeq) return;
   el.busy.hidden = true;
+  clearResults();
   if (msg.stage === "init") {
     el.modelStatus.textContent = `読み込み失敗 (${state.backend})`;
     showError(`モデルの初期化に失敗しました (${state.backend}): ${msg.message}`);
