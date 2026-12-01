@@ -5,7 +5,11 @@ import { openPdf, renderPdfPage } from "./pdf";
 import { filterDetections } from "./postprocess";
 import type { Backend, Detection, Timings, WorkerRequest, WorkerResponse } from "./protocol";
 
-const MODEL_URL = new URL("models/pp_doclayout_s.onnx", document.baseURI).toString();
+// Imported as a Vite asset so the file name carries a content hash. With a fixed URL, a browser could
+// pair freshly deployed JS with a stale cached model whose input layout no longer matches.
+import modelAssetUrl from "../models/pp_doclayout_s.onnx?url";
+
+const MODEL_URL = new URL(modelAssetUrl, document.baseURI).toString();
 const SAMPLE_URL = new URL("samples/sample-page.jpg", document.baseURI).toString();
 
 function $<T extends HTMLElement>(id: string): T {

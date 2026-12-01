@@ -6,7 +6,7 @@ set -euo pipefail
 PYTHON="${PYTHON:-python3.11}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-$ROOT/.convert}"
-OUT="$ROOT/public/models/pp_doclayout_s.onnx"
+OUT="$ROOT/models/pp_doclayout_s.onnx"
 HF="https://huggingface.co/PaddlePaddle/PP-DocLayout-S/resolve/main"
 
 mkdir -p "$WORK/model"
