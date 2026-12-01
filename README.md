@@ -90,7 +90,7 @@ NMS の条件は元の Paddle モデルと同じで、クラスごとに IoU 0.6
 
 ## モデルの変換
 
-`public/models/pp_doclayout_s.onnx` は、Hugging Face 上の公式 Paddle 推論モデル (`inference.json` / `inference.pdiparams`) を paddle2onnx 2.1.0 で opset 14 の ONNX に変換し、`tools/prepare_web_model.py` で ONNX Runtime Web の WebGPU 実行向けに次の 2 点を変更したものです。
+`public/models/pp_doclayout_s.onnx` は、Hugging Face 上の公式 Paddle 推論モデル (`inference.json` / `inference.pdiparams`) を paddle2onnx 2.1.0 で opset 14 の ONNX に変換し、`tools/prepare_web_model.py` で ONNX Runtime Web の WebGPU 実行向けに次の 3 点を変更したものです。
 
 - NMS 以降のノードを削除し、NMS の入力 (`boxes` / `scores`) を出力にする。NMS 後のインデックス処理は WebGPU 実行時にスコアがすべて 0 になるため。
 - 1 次元ベクトルを第 2 入力に取る `MatMul` (`[N, 8] × [8]`) を、`[N, 8] × [8, 1]` と `Reshape` に置き換える。WebGPU の `MatMul` が 1 次元の第 2 入力を受け付けず `shared dimension does not match` で失敗するため。
