@@ -38,6 +38,12 @@ async function init(backend: Backend, modelUrl: string) {
     executionProviders: [backend],
     graphOptimizationLevel: "all",
   });
+  const image = session.inputMetadata.find((m) => m.name === "image");
+  const expected = [1, INPUT_SIZE, INPUT_SIZE, 3];
+  if (!image?.isTensor || image.shape.length !== 4 || image.shape.some((d, i) => d !== expected[i])) {
+    const got = image?.isTensor ? `[${image.shape.join(", ")}]` : "なし";
+    throw new Error(`モデルの入力 image の形状が想定と異なります (期待: [${expected.join(", ")}], 実際: ${got})。モデルファイルとアプリのバージョンが一致していません`);
+  }
   post({ type: "ready", backend, loadMs: performance.now() - start, threads });
 }
 

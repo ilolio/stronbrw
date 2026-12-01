@@ -29,7 +29,7 @@ npm run preview  # dist/ をローカル配信 (http://localhost:4173)
 
 | 項目 | 内容 |
 | --- | --- |
-| モデル | `public/models/pp_doclayout_s.onnx` (PicoDet 系、約 4.9MB) |
+| モデル | `models/pp_doclayout_s.onnx` (PicoDet 系、約 4.9MB) |
 | 入力 `image` | `float32 [1, 480, 480, 3]` (NHWC)。アスペクト比を保持せず 480×480 にリサイズし、ImageNet の平均・標準偏差で正規化した RGB |
 | 入力 `scale_factor` | `float32 [1, 2]` = `[480 / 高さ, 480 / 幅]` |
 | 出力 `boxes` | `float32 [1, 4789, 4]` = アンカーごとの `[x1, y1, x2, y2]`。座標は元画像のピクセル座標 |
@@ -90,7 +90,7 @@ NMS の条件は元の Paddle モデルと同じで、クラスごとに IoU 0.6
 
 ## モデルの変換
 
-`public/models/pp_doclayout_s.onnx` は、Hugging Face 上の公式 Paddle 推論モデル (`inference.json` / `inference.pdiparams`) を paddle2onnx 2.1.0 で opset 14 の ONNX に変換し、`tools/prepare_web_model.py` で ONNX Runtime Web の WebGPU 実行向けに次の 3 点を変更したものです。
+`models/pp_doclayout_s.onnx` は、Hugging Face 上の公式 Paddle 推論モデル (`inference.json` / `inference.pdiparams`) を paddle2onnx 2.1.0 で opset 14 の ONNX に変換し、`tools/prepare_web_model.py` で ONNX Runtime Web の WebGPU 実行向けに次の 3 点を変更したものです。
 
 - NMS 以降のノードを削除し、NMS の入力 (`boxes` / `scores`) を出力にする。NMS 後のインデックス処理は WebGPU 実行時にスコアがすべて 0 になるため。
 - 1 次元ベクトルを第 2 入力に取る `MatMul` (`[N, 8] × [8]`) を、`[N, 8] × [8, 1]` と `Reshape` に置き換える。WebGPU の `MatMul` が 1 次元の第 2 入力を受け付けず `shared dimension does not match` で失敗するため。
@@ -99,8 +99,8 @@ NMS の条件は元の Paddle モデルと同じで、クラスごとに IoU 0.6
 再生成する場合は Python 3.11 を用意して次を実行します。
 
 ```bash
-./tools/convert_model.sh                     # .convert/ に作業ファイルを作成し、public/models/ に出力
-.convert/venv/bin/python tools/verify_onnx.py .convert/model public/models/pp_doclayout_s.onnx public/samples/sample-page.jpg
+./tools/convert_model.sh                     # .convert/ に作業ファイルを作成し、models/ に出力
+.convert/venv/bin/python tools/verify_onnx.py .convert/model models/pp_doclayout_s.onnx public/samples/sample-page.jpg
 ```
 
 `verify_onnx.py` は ONNX Runtime の出力に `src/nms.ts` と同じ NMS を NumPy で適用し、同一入力に対する Paddle Inference の最終出力と比較します。最大絶対誤差が 1e-3 を超えると失敗します。
@@ -115,7 +115,7 @@ NMS の条件は元の Paddle モデルと同じで、クラスごとに IoU 0.6
 | `src/postprocess.ts` | 表示用のスコア閾値とクラス間重複除去 |
 | `src/pdf.ts` | pdf.js による PDF ページの描画 |
 | `src/labels.ts` | クラス名、日本語名、表示色 |
-| `public/models/` | ONNX モデル |
+| `models/` | ONNX モデル。ビルド時にファイル名へ内容のハッシュが付き、`dist/assets/` に出力される |
 | `public/samples/` | サンプル画像 (`tools/sample_page.html` を描画したもの) |
 | `public/coi-serviceworker.js` | COOP/COEP ヘッダーを付与する Service Worker |
 | `.github/workflows/deploy-pages.yml` | GitHub Pages へのデプロイ |
