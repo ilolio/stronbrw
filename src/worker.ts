@@ -54,13 +54,15 @@ function preprocess(bitmap: ImageBitmap): Float32Array {
   ctx.drawImage(bitmap, 0, 0, INPUT_SIZE, INPUT_SIZE);
   const { data } = ctx.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE);
 
+  // NHWC: the model input was changed from NCHW so WebGPU skips a full-resolution layout transpose.
   const plane = INPUT_SIZE * INPUT_SIZE;
   const out = new Float32Array(3 * plane);
   for (let i = 0; i < plane; i++) {
     const p = i * 4;
-    out[i] = (data[p] / 255 - MEAN[0]) / STD[0];
-    out[plane + i] = (data[p + 1] / 255 - MEAN[1]) / STD[1];
-    out[2 * plane + i] = (data[p + 2] / 255 - MEAN[2]) / STD[2];
+    const q = i * 3;
+    out[q] = (data[p] / 255 - MEAN[0]) / STD[0];
+    out[q + 1] = (data[p + 1] / 255 - MEAN[1]) / STD[1];
+    out[q + 2] = (data[p + 2] / 255 - MEAN[2]) / STD[2];
   }
   return out;
 }
@@ -75,7 +77,7 @@ async function run(id: number, bitmap: ImageBitmap) {
   const t1 = performance.now();
 
   const feeds = {
-    image: new ort.Tensor("float32", input, [1, 3, INPUT_SIZE, INPUT_SIZE]),
+    image: new ort.Tensor("float32", input, [1, INPUT_SIZE, INPUT_SIZE, 3]),
     scale_factor: new ort.Tensor("float32", new Float32Array([INPUT_SIZE / h, INPUT_SIZE / w]), [1, 2]),
   };
   const outputs = await session.run(feeds);

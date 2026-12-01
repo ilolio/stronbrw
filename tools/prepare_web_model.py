@@ -3,11 +3,14 @@
 1. Cuts the graph before NonMaxSuppression and exposes the decoded boxes and per-class scores as
    outputs "boxes" [1, A, 4] and "scores" [1, C, A]. The post-NMS gather chain mixes int64 tensors
    on CPU with float tensors on GPU, and the WebGPU EP returns all-zero scores from it.
-   NMS and top-k selection are done in JavaScript instead (src/postprocess.ts).
+   NMS and top-k selection are done in JavaScript instead (src/nms.ts).
 2. Rewrites MatMul([N, 8], [8]) (the GFL distribution integral) as MatMul([N, 8], [8, 1]) + Reshape.
    The WebGPU MatMul kernel rejects a 1-D second operand with "shared dimension does not match".
+3. Changes the "image" input from NCHW [1, 3, H, W] to NHWC [1, H, W, 3] followed by a Transpose to NCHW.
+   The WebGPU EP runs Conv in NHWC and inserts an NCHW->NHWC Transpose before the first Conv; the
+   layout optimizer cancels it against this Transpose, so the full-resolution input is never transposed.
 
-The script prints the NMS parameters found in the graph; src/postprocess.ts must use the same values.
+The script prints the NMS parameters found in the graph; src/nms.ts must use the same values.
 
 Usage: python prepare_web_model.py <in.onnx> <out.onnx>
 """
@@ -79,6 +82,20 @@ graph.initializer.append(numpy_helper.from_array(np.array([-1], dtype=np.int64),
 
 new_nodes.append(helper.make_node("Identity", [boxes_name], ["boxes"], name="web.boxes"))
 new_nodes.append(helper.make_node("Identity", [scores_name], ["scores"], name="web.scores"))
+image_inputs = [i for i in graph.input if i.name == "image"]
+if len(image_inputs) != 1:
+    sys.exit("Input 'image' not found")
+nchw = [d.dim_value for d in image_inputs[0].type.tensor_type.shape.dim]
+if len(nchw) != 4 or nchw[1] != 3 or not nchw[2] or not nchw[3]:
+    sys.exit(f"Expected a static NCHW image input [N, 3, H, W], got {nchw}")
+for node in new_nodes:
+    for k, name in enumerate(node.input):
+        if name == "image":
+            node.input[k] = "web.image_nchw"
+new_nodes.insert(0, helper.make_node("Transpose", ["image"], ["web.image_nchw"], perm=[0, 3, 1, 2], name="web.nhwc_to_nchw"))
+graph.input.remove(image_inputs[0])
+graph.input.insert(0, helper.make_tensor_value_info("image", onnx.TensorProto.FLOAT, [1, nchw[2], nchw[3], 3]))
+
 del graph.node[:]
 graph.node.extend(new_nodes)
 
